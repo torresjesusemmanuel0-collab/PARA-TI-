@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Para ti</title>
+<style>
+  html,body{margin:0;height:100%;background:#050508;color:#f4c6d4;font-family:Georgia,serif;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{width:min(100vw,75vh);image-rendering:pixelated}
+  button{position:fixed;font:20px Georgia,serif;padding:14px 28px;border-radius:30px;border:1px solid #f4c6d4;background:#050508;color:#f4c6d4}
+  #volver{display:none;top:12px;left:12px;font-size:16px;padding:8px 16px}
+  p{position:fixed;bottom:4%;left:0;right:0;text-align:center;font-size:24px;opacity:0;transition:opacity 2s;margin:0 16px}
+</style>
+</head>
+<body>
+<canvas width="270" height="360"></canvas>
+<button>Toca aquí</button>
+<button id="volver">← Volver</button>
+<p></p>
+<script>
+const MENSAJE = "Esto es para ti 💐";   // <- mensaje final
+
+const W=270, H=360, TAU=Math.PI*2;
+const ctx=document.querySelector('canvas').getContext('2d');
+const img=ctx.createImageData(W,H), zbuf=new Float32Array(W*H);
+let ramo=[], inicio=0, anim=0;
+const azar=(a,b)=>a+(b-a)*Math.random();
+const lim=t=>Math.max(0,Math.min(1,t));
+const suave=t=>{t=lim(t);return t*t*(3-2*t)};
+const mezcla=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*lim(t));
+
+function agrega(p,c,nace){
+  const k=azar(.85,1.1);
+  ramo.push({fin:p,ini:[azar(-4,4),azar(-3,4),azar(-4,4)],c:c.map(v=>Math.min(255,v*k)),nace:nace+azar(0,.6)});
+}
+function papel(){
+  for(let i=0;i<16000;i++){
+    const s=Math.random(),a=azar(0,TAU),r=.18+1.25*s+.07*s*Math.sin(a*7);
+    agrega([r*Math.sin(a),-1.6+1.9*s+.12*s*Math.sin(a*5),r*Math.cos(a)],
+      mezcla([150,85,110],[240,190,205],s+.15*Math.sin(a*14)),s*2);
+  }
+  for(let i=0;i<2500;i++){
+    const s=Math.random(),a=azar(0,TAU),r=.2+.35*s;
+    agrega([r*Math.sin(a),-1.65-.6*s,r*Math.cos(a)],[215,120,145],.2);
+    if(i<900) agrega([.23*Math.sin(a),-1.63+azar(-.07,.07),.23*Math.cos(a)],[235,232,225],1.5);
+  }
+}
+function flor(c,lirio,base,punta,nace){
+  const len=Math.hypot(c[0],1,c[2]), n=[c[0]/len,1/len,c[2]/len];
+  const m=Math.hypot(n[0],n[1]), u=[n[1]/m,-n[0]/m,0];
+  const v=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]];
+  const pon=(r,ang,alto,col,t)=>{
+    const a=r*Math.cos(ang),b=r*Math.sin(ang);
+    agrega(c.map((x,i)=>x+u[i]*a+v[i]*b+n[i]*alto),col,t);
+  };
+  const petalos=lirio?6:17;
+  for(let k=0;k<petalos;k++){
+    const q=k/(petalos-1), giro=lirio?k*TAU/6:k*2.4;
+    for(let i=0;i<(lirio?550:130);i++){
+      const s=Math.random(), l=azar(-1,1);
+      if(lirio){
+        const ancho=.42*Math.sin(s*Math.PI)*(1-.4*s)+.03, r=.62*s;
+        let col=mezcla(punta,base,Math.abs(l)*1.3-.3);
+        if(s<.2) col=[190,200,120];
+        if(Math.random()<.04&&s<.7) col=[120,20,60];
+        pon(r,giro+l*ancho/(r+.1),.3*s-.28*s*s*s+.06*l*l,col,nace+s);
+      }else{
+        pon((.04+.3*q)*(.6+.5*s),giro+l*.9,.22*(1-q)*s+.12*s-.05*q,mezcla(base,punta,s*s+.3*q),nace+q);
+      }
+    }
+  }
+  if(lirio) for(let k=0;k<6;k++) for(let i=0;i<40;i++){
+    const s=i/39;
+    pon(.25*s,k*TAU/6+.5,.42*s,s>.85?[190,90,20]:[220,225,160],nace+1);
+  }
+}
+function crear(){
+  ramo=[]; papel();
+  for(let i=0;i<6000;i++){
+    const a=azar(0,TAU),r=Math.sqrt(Math.random())*1.25;
+    agrega([r*Math.sin(a),.55-.3*r*r+azar(-.2,.1),r*Math.cos(a)],[45,80,45],2);
+  }
+  for(let k=0;k<9;k++){
+    const a=k*2.4,r=.35*Math.sqrt(k),crema=k%3==0;
+    flor([r*Math.sin(a),.85-.25*r*r,r*Math.cos(a)],false,
+      crema?[150,120,80]:[130,45,60],crema?[240,220,175]:[225,130,140],2.5+k*.15);
+  }
+  for(let k=0;k<6;k++){
+    const a=k*TAU/5,r=k==5?0:.9;
+    flor([r*Math.sin(a),k==5?1.35:.9,r*Math.cos(a)],true,[245,235,235],[195,40,105],4+k*.35);
+  }
+}
+function dibuja(p,c,giro,dist,tam){
+  const x=p[0]*Math.cos(giro)+p[2]*Math.sin(giro);
+  let z=-p[0]*Math.sin(giro)+p[2]*Math.cos(giro);
+  const y=p[1]*.95-z*.31; z=z*.95+p[1]*.31;
+  const d=dist-z; if(d<.5) return;
+  const px=Math.trunc(W/2+x*520/d), py=Math.trunc(H/2-y*520/d), luz=lim(.8+.2*z);
+  for(let j=py;j<py+tam;j++) for(let i=px;i<px+tam;i++){
+    const n=j*W+i;
+    if(i<0||i>=W||j<0||j>=H||d>=zbuf[n]) continue;
+    zbuf[n]=d;
+    img.data[n*4]=c[0]*luz; img.data[n*4+1]=c[1]*luz; img.data[n*4+2]=c[2]*luz;
+  }
+}
+function mariposa(t,dist){
+  const c=[2.2*Math.sin(t*.5),1.6+.3*Math.sin(t*1.7),1.2*Math.cos(t*.5)];
+  const al=.2+Math.abs(Math.sin(t*9));
+  for(let a=0;a<TAU;a+=.05) for(let s=0;s<=1;s+=.06){
+    const r=s*.32*(.65+.35*Math.abs(Math.sin(2*a))), x=r*Math.cos(a), z=r*Math.sin(a);
+    dibuja([c[0]+x*Math.cos(al),c[1]+Math.abs(x)*Math.sin(al),c[2]+z],
+      s>.85?[15,20,50]:mezcla([120,220,255],[20,70,200],s),0,dist,2);
+  }
+}
+const FORMA=['0110110','1111111','1111111','0111110','0011100','0001000'];
+const corazones=Array.from({length:16},(_,i)=>({x:Math.random()*W,y:Math.random()*H,v:azar(10,24),tam:i%3?1:2,c:i%2?[225,30,60]:[255,130,175]}));
+const brillos=Array.from({length:220},()=>({x:Math.random()*W,y:Math.random()*H,f:azar(0,TAU),v:azar(1.5,4)}));
+function pixel(x,y,c,a,fondo){
+  x=Math.floor(x); y=Math.floor(y);
+  if(x<0||x>=W||y<0||y>=H) return;
+  if(fondo&&zbuf[y*W+x]<1e8) return;   // detras del ramo
+  const n=(y*W+x)*4;
+  for(let i=0;i<3;i++) img.data[n+i]+=(c[i]-img.data[n+i])*a;
+}
+function adornos(t){
+  for(const h of corazones){   // suben flotando
+    const y=((h.y-t*h.v)%(H+30)+H+30)%(H+30)-15, x=h.x+6*Math.sin(t+h.y);
+    FORMA.forEach((fila,j)=>[...fila].forEach((v,i)=>{
+      if(v==='1') for(let a=0;a<h.tam;a++) for(let b=0;b<h.tam;b++)
+        pixel(x+i*h.tam+a,y+j*h.tam+b,(i==1&&j==1)?[255,215,230]:h.c,.55,true);
+    }));
+  }
+  for(const s of brillos){     // destellos en cruz
+    const a=Math.max(0,Math.sin(t*s.v+s.f))**4, c=[255,240,210];
+    pixel(s.x,s.y,c,a);
+    for(const d of [1,2]){
+      pixel(s.x+d,s.y,c,a/d/1.5); pixel(s.x-d,s.y,c,a/d/1.5);
+      pixel(s.x,s.y+d,c,a/d/1.5); pixel(s.x,s.y-d,c,a/d/1.5);
+    }
+  }
+}
+let chispas=[];
+function destello(x,y,a){
+  const c=[255,245,220];
+  pixel(x,y,c,a);
+  pixel(x+1,y,c,a*.6); pixel(x-1,y,c,a*.6); pixel(x,y+1,c,a*.6); pixel(x,y-1,c,a*.6);
+}
+function cuadro(ahora){
+  const t=(ahora-inicio)/1000;
+  zbuf.fill(1e9);
+  for(let i=0;i<img.data.length;i+=4) img.data.set([5,5,8,255],i);
+  const dist=11-4*suave(t/16), giro=t*.35;
+  for(const p of ramo){
+    if(t<p.nace) continue;
+    const k=suave((t-p.nace)/1.8);
+    const q=p.ini.map((v,i)=>v+(p.fin[i]-v)*k);
+    dibuja(q,p.c,giro,dist,k<1?1:2);
+    if(k>.7&&k<1&&Math.random()<.006) chispas.push([q,.5+Math.random()*.5]);   // chispas al formarse
+  }
+  mariposa(t,dist);
+  adornos(t);
+  for(const ch of chispas){
+    const [p,vida]=ch, z=-p[0]*Math.sin(giro)+p[2]*Math.cos(giro);
+    const x=p[0]*Math.cos(giro)+p[2]*Math.sin(giro), d=dist-(z*.95+p[1]*.31);
+    if(d>.5) destello(Math.trunc(W/2+x*520/d),Math.trunc(H/2-(p[1]*.95-z*.31)*520/d),lim(vida));
+    ch[1]-=.03;
+  }
+  chispas=chispas.filter(ch=>ch[1]>0);
+  ctx.putImageData(img,0,0);
+  if(t>10) document.querySelector('p').style.opacity=1;
+  anim=requestAnimationFrame(cuadro);
+}
+const entrar=document.querySelector('button'), volver=document.querySelector('#volver'), texto=document.querySelector('p');
+entrar.onclick=()=>{
+  entrar.style.display='none'; volver.style.display='block';
+  texto.textContent=MENSAJE;
+  crear(); chispas=[];
+  inicio=performance.now();
+  anim=requestAnimationFrame(cuadro);
+};
+volver.onclick=()=>{
+  cancelAnimationFrame(anim);
+  ctx.clearRect(0,0,W,H);
+  texto.style.opacity=0;
+  volver.style.display='none'; entrar.style.display='';
+};
+</script>
+</body>
+</html>
